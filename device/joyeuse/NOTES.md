@@ -6,6 +6,18 @@ root and `fastboot getvar all`, newest first. Nothing has been written
 to the phone. Captures stay off the repository (serial, IMEI, MAC); this
 file quotes only the facts needed for review. Dates are WIB (UTC+7).
 
+## 2026-12-25 — bisect: OSM L3 interconnect alone is fine; the hang is elsewhere
+
+`INTERCONNECT_QCOM_OSM_L3=y` alone (boot.img `cc6296d8…`): boots, SSH works,
+`qcom-cpufreq-hw: Failed to find icc paths` gone; only `arm-smmu 5040000.iommu`
+deferred probe timeout remains, plus the `sync_state()` pending lines.
+A build with INTERCONNECT_QCOM_OSM_L3, QCOM_LLCC, QCOM_OCMEM, QCOM_RMTFS_MEM,
+QCOM_SOCINFO and QCOM_APR all built in hung the same way (black screen, no
+USB); which of those five causes it is not yet bisected. Also fixed
+`tools/joyeuse/patch-init.py`: its awk kept the `/24` on usb_addr and dropbear
+listened on a bogus address (SSH refused); the first boot's SSH had come from
+a hand-started dropbear.
+
 ## 2026-12-25 — second RAM boot hung with interconnect/clocks built in
 
 Tried making the SoC plumbing built in (INTERCONNECT_QCOM_OSM_L3,
