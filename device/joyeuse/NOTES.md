@@ -1,0 +1,109 @@
+<!-- SPDX-License-Identifier: MIT -->
+# joyeuse (Redmi Note 9 Pro) — bring-up notes
+
+Stage 0: stock facts from one Redmi Note 9 Pro (global), read over adb with
+root and `fastboot getvar all`, newest first. Nothing has been written
+to the phone. Captures stay off the repository (serial, IMEI, MAC); this
+file quotes only the facts needed for review. Dates are WIB (UTC+7).
+
+## 2026-12-25 — stage 0 facts (read-only, adb, root)
+
+The phone was on LineageOS 21 (Android 14, userdebug, `miatoll`) with a
+Magisk-rooted kernel `4.14.336-NetHunter`, bootloader unlocked.
+
+- Model: `Redmi_Note_9_Pro` (`ro.product.model`), device `joyeuse`
+  (`ro.product.device`), board `miatoll` (`ro.product.board`), platform `atoll`
+  (`ro.board.platform`, Qualcomm's name for SM7125 / Snapdragon 720G class).
+- Live device tree (`/sys/firmware/fdt`, decompiled with dtc 1.8.1):
+  `compatible = "qcom,cust-atoll"`, `qcom,msm-id = <0x1bb 0x00>`,
+  `qcom,board-id = <0x50022 0x01>`. That is the same `board-id` as mainline
+  `sm7125-xiaomi-joyeuse.dts` (`<0x50022 1>`, compatible `xiaomi,joyeuse`,
+  `qcom,sm7125`), which is already in our kernel.
+- Hardware gate: `ro.boot.hwc = VDF_TWO`, `hwversion = 4.90.0`,
+  `hwlevel = MP`, `dtbo_idx = 3`.
+- CPU: 8 cores, Qualcomm implementer `0x51`, parts `0x805` (2) and `0x804` (6)
+  (Kryo 465). RAM: `MemTotal` 5.7 GiB.
+- Bootloader (`fastboot getvar all`): `unlocked:yes`, `secure:no`,
+  `slot-count:0`, `current-slot:` empty, every `has-slot:…:no`,
+  `dynamic-partition:true`, `product:joyeuse`, `version-os:99.87.36`,
+  `first-api-level:30`, `version-bootloader:unknown`, `version-baseband:`
+  empty. `vendor-fingerprint` and `system-fingerprint` are a Fox recovery-era
+  miatoll build (test-keys), not the original MIUI build.
+- Boot state: the running Android's command line carries
+  `androidboot.verifiedbootstate=orange` (unlocked). `ro.boot.verifiedbootstate`
+  read `green` in the same capture, overwritten by the ROM's init.
+
+### Partitions — single slot
+
+91 entries in `/dev/block/by-name`, none with an `_a`/`_b` suffix; the
+bootloader itself reports `slot-count:0`, so there is no slot B and no
+`fastboot --set-active`. Storage is UFS (`1d84000.ufshc`; LUN0 `sda`, LUN4
+`sde`). Sizes from `fastboot getvar all`:
+
+| Partition | Block device | Size |
+| --- | --- | --- |
+| `boot` | `sde51` | 128 MiB (`0x8000000`) |
+| `dtbo` | `sde52` | 24 MiB (`0x1800000`) |
+| `recovery` | `sda8` | 128 MiB (`0x8000000`) |
+| `super` | `sda17` | 8 GiB (dynamic; no `system`/`vendor` by name) |
+| `userdata` | `sda18` | ~45 GiB (`0xB475D3000`) |
+| `persist` | `sda2` | 32 MiB |
+| `modem` | `sde4` | 256 MiB |
+| `modemst1`, `modemst2` | `sdf2`, `sdf3` | 2 MiB each |
+| `fsg` | `sdf4` | 10 MiB |
+| `devinfo` | `sde33` | 4 KiB |
+| `frp` | `sda5` | 512 KiB |
+| `keystore` | `sda4` | 512 KiB |
+
+No `efs` partition by name (Xiaomi stores it as `modemst1`/`modemst2`, `fsg`
+and `persist`). Backup copies exist: `bootbak`, `dtbobak`, `recoverybak`.
+No read-only backup of the NV partitions has been taken yet.
+
+### Display
+
+- 1080×2400, density 440. `ro.boot.lcmtype = dsi_nt36672c_huaxing_fhd_video_display`
+  (Novatek NT36672C, Huaxing, video mode). The command line also carries
+  `msm_drm.dsi_display0=dsi_ft8756_huaxing_vid_display`, and the live DT holds
+  both `qcom,mdss_dsi_nt36672c_video` and `qcom,mdss_dsi_ft8756_huaxing_video`
+  configurations. Which panel is physically fitted is not yet confirmed.
+- Backlight: `panel0-backlight`, max brightness 4095, `bl_power` present.
+- Mainline's `sm7125-xiaomi-common.dtsi` keeps `dispcc` disabled so
+  simple-framebuffer holds the bootloader's framebuffer.
+
+### Touch
+
+FocalTech FTS on SPI1 (`spi1.0`, modalias `spi:fts`), input name `fts_ts`.
+Live DT touchscreen node: reset GPIO tlmm 8, IRQ GPIO tlmm 9, interrupt tlmm
+13 (flag 2), coords 1080×2400 (`0x438 × 0x960`), compatible
+`focaltech,fts`, `novatek,NVT-ts-spi`, reg 0. Firmware
+`/vendor/firmware/focaltech_ts_fw_huaxing.bin` (also `novatek_ts_tianma_fw.bin`).
+No mainline driver for this FTS controller is in our kernel yet.
+
+### Other hardware (from the live DT and sysfs)
+
+- GPU: Adreno 618 (`kgsl-3d0` @ `0x05000000`; fw `a615_zap.*`, `a618_gmu.bin`).
+- Wi-Fi/BT: WCN3990 via `qcom,icnss@18800000`, BT `qca,wcn3990`, wlan fw
+  directory `/vendor/firmware/wlan/qca_cld`.
+- Audio: WCD937x codec, `atoll-wcd937x-snd-card`, `q6core-audio` APR.
+- Charger: PM6150 SMB5 (`qcom,qpnp-smb5`), smb1396/smb1398 charge pump on i2c
+  `a8c000`; battery design 5020 mAh, `bms` node present.
+- Haptics: AW8624 (`awinic,aw8624_haptic`, fw `aw8624_haptic.bin`), input
+  `aw8624_haptic`.
+- Sensors: QMI/SSC stack, 30 sensors — lsm6ds3c accel+gyro, ak0991x mag,
+  stk3x3x light/prox.
+- Fingerprint: FPC (`androidboot.fpsensor=fpc`).
+- Buttons: `qpnp_pon` (power) + `gpio-keys` (volume); PM6150 RTC.
+- Console: `earlycon=msm_geni_serial,0xa88000`, `console=ttyMSM0,115200n8`.
+- Boot args: `boot_devices=soc/1d84000.ufshc`, `usbcontroller=a600000.dwc3`,
+  `multisim_config=dsds`, `hwversion=4.90.0`.
+
+### Open
+
+- The device is single-slot: a slot-B install is not physically possible, so
+  `boot`/`dtbo`/`userdata` writes need a CONTRIBUTING §3.1 entry and a
+  maintainer decision. Until then this port is RAM-only (`fastboot boot`).
+- Read-only backup of `modemst1`, `modemst2`, `fsg`, `persist`, `devinfo`,
+  `modem` not taken yet.
+- Which panel (NT36672C or FT8756) is fitted: read the panel ID at bring-up.
+- The phone is not on stock MIUI: returning to stock needs a matching Xiaomi
+  factory image (anti-rollback: never flash an older one).
