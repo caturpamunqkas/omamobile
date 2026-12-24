@@ -6,6 +6,18 @@ root and `fastboot getvar all`, newest first. Nothing has been written
 to the phone. Captures stay off the repository (serial, IMEI, MAC); this
 file quotes only the facts needed for review. Dates are WIB (UTC+7).
 
+## 2026-12-25 — second RAM boot hung with interconnect/clocks built in
+
+Tried making the SoC plumbing built in (INTERCONNECT_QCOM_OSM_L3,
+INTERCONNECT_QCOM_SC7180, QCOM_LLCC, QCOM_OCMEM, QCOM_RMTFS_MEM, QCOM_SOCINFO,
+QCOM_APR, PINCTRL_LPASS_LPI, SC_DISPCC/GPUCC/CAMCC/VIDEOCC_7180 = y) to clear
+the deferred-probe warnings. Result: black screen, no USB gadget, no fastboot;
+power-hold recovered to fastboot. `dtbo` was re-flashed from the backup and
+LineageOS booted again (dtbo hash matches). The change was reverted; the
+known-good first-light config and its boot.img (`d5db22fb…a048e1`) are back.
+Cause not yet bisected — likely one of the clock/interconnect drivers hanging
+at probe.
+
 ## 2026-12-25 — first light, RAM boot (`fastboot boot`)
 
 Booted `tools/joyeuse/build`'s `boot.img` (sha256 `d5db22fb…a048e1`) with
