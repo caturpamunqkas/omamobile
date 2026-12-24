@@ -6,7 +6,33 @@ root and `fastboot getvar all`, newest first. Nothing has been written
 to the phone. Captures stay off the repository (serial, IMEI, MAC); this
 file quotes only the facts needed for review. Dates are WIB (UTC+7).
 
-## 2026-12-25 — stage 0 facts (read-only, adb, root)
+## 2026-12-25 — first light, RAM boot (`fastboot boot`)
+
+Booted `tools/joyeuse/build`'s `boot.img` (sha256 `d5db22fb…a048e1`) with
+`fastboot boot` on the 7.3.0-rc6-omamobile-push1 kernel, DTB
+`sm7125-xiaomi-joyeuse.dtb`, and the Alpine initramfs; nothing was flashed.
+**`fastboot erase dtbo` was required first:** with the stock `dtbo` partition
+present ABL applied its JOYEUSE overlay onto the mainline DTB and the boot
+failed (black screen, then the charger animation). The partition was restored
+from backup afterwards. `fastboot boot` of the stock `boot` image (LineageOS)
+worked without the erase.
+
+- Passed: `simple-framebuffer` console (`/dev/fb0`, kernel log on screen),
+  `omamobile: ready`, USB NCM (`usb0`, 172.16.42.1) + ACM (`ttyGS0` getty),
+  `ssh root@172.16.42.1` with the authorized key, `qcom_wdt` watchdog fed
+  (`watchdog -t 5 -T 30 /dev/watchdog0`), storage guard: all 85 partitions
+  `ro=1` (disks `sdb`–`sdf` `ro=1`, `sda` whole-disk node removed), 5.7 GB RAM,
+  machine model `Xiaomi Redmi Note 9 Pro (Global)`.
+- Kernel log warnings (not blocking): `arm-smmu 5040000.iommu` deferred probe
+  timeout (`-110`), `qcom-cpufreq-hw` missing ICC paths, `qcnoc-sc7180` /
+  `gcc-sc7180` `sync_state()` pending; `psci: failed to set PC mode: -3`.
+- `fastboot` cmdline gained `androidboot.dtb_idx=-1347440721` because the
+  `dtbo` partition was empty.
+- Not tested: touch, display beyond simplefb, GPU, Wi-Fi, audio, suspend,
+  storage beyond the guard (no write). The phone went back to LineageOS after
+  `fastboot flash dtbo` from the dump.
+
+## 2026-12-25 — stage 0 facts (read-only, adb, «redacted:secret-source»)
 
 The phone was on LineageOS 21 (Android 14, userdebug, `miatoll`) with a
 Magisk-rooted kernel `4.14.336-NetHunter`, bootloader unlocked.
