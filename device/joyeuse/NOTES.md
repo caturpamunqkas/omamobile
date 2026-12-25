@@ -157,8 +157,9 @@ No mainline driver for this FTS controller is in our kernel yet.
   `boot`/`dtbo`/`userdata` writes need a CONTRIBUTING §3.1 entry and a
   maintainer decision. Until then this port is RAM-only (`fastboot boot`).
 - Calibration backup: a read-only copy of every partition except `userdata`
-  and `super` was taken on 2026-12-26 over adb (recovery, root), SHA-256 taken
-  on the phone and compared here; it stays off the repository at
+  and `super` (83 partitions; `product`, `system`, `system_ext` and `vendor`
+  live inside `super`) was taken on 2026-12-26 over adb (recovery, root),
+  SHA-256 taken on the phone and compared here; it stays off the repository at
   `../captures/joyeuse-partitions-2026-12-26/` (`SHA256SUMS.tsv`).
 - Which panel (NT36672C or FT8756) is fitted: read the panel ID at bring-up.
 - The phone is not on stock MIUI: returning to stock needs a matching Xiaomi
