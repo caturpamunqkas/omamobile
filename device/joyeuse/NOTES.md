@@ -110,7 +110,8 @@ bootloader itself reports `slot-count:0`, so there is no slot B and no
 
 No `efs` partition by name (Xiaomi stores it as `modemst1`/`modemst2`, `fsg`
 and `persist`). Backup copies exist: `bootbak`, `dtbobak`, `recoverybak`.
-No read-only backup of the NV partitions has been taken yet.
+At that time (2026-12-25) no read-only backup of the NV partitions had been
+taken yet; the one taken on 2026-12-26 is in "Open" below.
 
 ### Display
 
