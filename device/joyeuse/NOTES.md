@@ -172,3 +172,12 @@ No mainline driver for this FTS controller is in our kernel yet.
   and reports one `crc error` line and one `Failed to read data status: 0xC3`
   at probe; ABS_MT events are delivered on `/dev/input/event3`.
 - Still RAM-only (`fastboot boot`, `dtbo` erased); no boot/userdata write.
+
+### Kernel flashed to boot
+
+- `fastboot flash boot out/joyeuse/boot.img` (sha256 321daa69...) with dtbo still
+  erased; the phone boots omamobile on its own and the display comes up without
+  a host: the initramfs init now retries the blank/unblank kick until the
+  encoder vsync counter moves.
+- `fastboot flash dtbo ../captures/joyeuse-stock/dtbo-stock.img` plus the stock
+  boot image returns the phone to LineageOS.
