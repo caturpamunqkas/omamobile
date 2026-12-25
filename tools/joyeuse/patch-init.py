@@ -24,6 +24,18 @@ fi
     ("no USB host, crashing in 20 s so ABL falls back to slot A",
      "no USB host; RAM-only probe will reboot in 20 s",
      "no-USB recovery message"),
+    ('say "first light on $(cat /proc/sys/kernel/osrelease)"\n',
+     '''say "first light on $(cat /proc/sys/kernel/osrelease)"
+# shortcut: first commit after boot times out and the pipeline stays stopped,
+# one blank/unblank cycle starts it; drop once the panel init stops timing out
+(
+  for _ in $(seq 1 100); do [ -e /sys/class/graphics/fb0/blank ] && break; sleep 0.1; done
+  sleep 1
+  echo 1 > /sys/class/graphics/fb0/blank
+  sleep 1
+  echo 0 > /sys/class/graphics/fb0/blank
+) &
+''', "display kick anchor"),
 )
 for old, new, name in patches:
     assert s.count(old) == 1, f"shared init changed: {name}"

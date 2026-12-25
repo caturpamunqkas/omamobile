@@ -17,7 +17,7 @@ apk --root "$stage" --initdb --no-cache \
 mkdir -p "$stage/proc" "$stage/sys" "$stage/dev" "$stage/run" "$stage/root/.ssh" \
   "$stage/usr/local/bin" "$stage/etc/dropbear"
 ln -s ../usr/lib/modules "$stage/lib/modules"
-ln -s ../usr/lib/firmware "$stage/lib/firmware"
+rm -rf "$stage/lib/firmware"; ln -s ../usr/lib/firmware "$stage/lib/firmware"
 
 cp /input/key.pub "$stage/root/.ssh/authorized_keys"
 chmod 700 "$stage/root/.ssh"
@@ -42,6 +42,25 @@ echo xiaomi,joyeuse > "$stage/etc/omamobile-compatible"
 echo 'Redmi Note 9 Pro (RAM probe)' > "$stage/etc/omamobile-usb-product"
 
 gcc -Os -static -o "$stage/usr/local/bin/reboot-to" /input/reboot-to.c
+gcc -Os -static -o "$stage/usr/local/bin/module-load-once" /input/module-load-once.c
+
+# Display stack (DRM/MSM, dispcc, wled, panel, touch) and its firmware for the
+# first look at Stage 3/4. The init loads /lib/modules/omamobile/order before
+# anything else; module-load-once is the only loader (no kmod in this image).
+moddir="$stage/usr/lib/modules/omamobile"
+mkdir -p "$moddir"
+: > "$moddir/order"
+for m in drm_exec drm_gpuvm gpu_sched mdt_loader ocmem ubwc_config llcc_qcom \
+         cec drm_display_helper drm_dp_aux_bus qcom_refgen_regulator dispcc_sc7180 gpucc_sc7180 \
+         backlight qcom_wled \
+         msm panel_huaxing_ft8756 ft8756; do
+  cp "/modules/$m.ko" "$moddir/$m.ko"
+  strip --strip-debug "$moddir/$m.ko"
+  echo "$m" >> "$moddir/order"
+done
+if [ -d /modules/firmware ]; then
+  cp -a /modules/firmware/. "$stage/usr/lib/firmware/"
+fi
 
 chroot "$stage" /bin/busybox true
 chroot "$stage" /usr/sbin/dropbear -h >/tmp/dropbear-help 2>&1 || [ "$?" = 1 ]

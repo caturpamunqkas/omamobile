@@ -157,3 +157,18 @@ No mainline driver for this FTS controller is in our kernel yet.
 - Which panel (NT36672C or FT8756) is fitted: read the panel ID at bring-up.
 - The phone is not on stock MIUI: returning to stock needs a matching Xiaomi
   factory image (anti-rollback: never flash an older one).
+
+### Stage 3: display and touch on the RAM boot
+
+- Panel driver `panel-huaxing-ft8756` on `ae94000.dsi.0` with the vendor
+  on-command sequence from the stock DT: the minimal sequence leaves the panel
+  black even though DRM reports DSI-1 connected/enabled.
+- `sm7125-xiaomi-common.dtsi` carries no `simple-framebuffer` node: with it the
+  DPU scans the bootloader buffer at 0x9c000000 through the SMMU and faults.
+- The first commit after boot still times out (`dpu vblank timeout: 80020840`)
+  and stops the pipeline; one blank/unblank cycle re-prepares the panel and
+  starts vsync. `tools/joyeuse/patch-init.py` does that once after modules load.
+- Touch: `focaltech,ft8756-spi` on `spi11.0` loads `focaltech_ts_fw_huaxing.bin`
+  and reports one `crc error` line and one `Failed to read data status: 0xC3`
+  at probe; ABS_MT events are delivered on `/dev/input/event3`.
+- Still RAM-only (`fastboot boot`, `dtbo` erased); no boot/userdata write.
