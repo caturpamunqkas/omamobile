@@ -2,9 +2,12 @@
 # joyeuse (Redmi Note 9 Pro) — bring-up notes
 
 Stage 0: stock facts from one Redmi Note 9 Pro (global), read over adb with
-root and `fastboot getvar all`, newest first. Nothing has been written
-to the phone. Captures stay off the repository (serial, IMEI, MAC); this
-file quotes only the facts needed for review. Dates are WIB (UTC+7).
+root and `fastboot getvar all`, newest first. Bring-up also wrote to the phone:
+"Writes to the phone" at the end lists every dtbo erase and every `boot` and
+`userdata` flash of 2026-12-25/26 with checksums, and says how stock `boot` and
+`dtbo` were put back on 2026-12-26. Captures stay off the repository (serial,
+IMEI, MAC); this file quotes only the facts needed for review. Dates are WIB
+(UTC+7).
 
 ## 2026-12-25 — bisect: OSM L3 interconnect alone is fine; the hang is elsewhere
 
@@ -56,7 +59,7 @@ worked without the erase.
   storage beyond the guard (no write). The phone went back to LineageOS after
   `fastboot flash dtbo` from the dump.
 
-## 2026-12-25 — stage 0 facts (read-only, adb, «redacted:secret-source»)
+## 2026-12-25 — stage 0 facts (read-only, adb, root)
 
 The phone was on LineageOS 21 (Android 14, userdebug, `miatoll`) with a
 Magisk-rooted kernel `4.14.336-NetHunter`, bootloader unlocked.
@@ -152,8 +155,10 @@ No mainline driver for this FTS controller is in our kernel yet.
 - The device is single-slot: a slot-B install is not physically possible, so
   `boot`/`dtbo`/`userdata` writes need a CONTRIBUTING §3.1 entry and a
   maintainer decision. Until then this port is RAM-only (`fastboot boot`).
-- Read-only backup of `modemst1`, `modemst2`, `fsg`, `persist`, `devinfo`,
-  `modem` not taken yet.
+- Calibration backup: a read-only copy of every partition except `userdata`
+  and `super` was taken on 2026-12-26 over adb (recovery, root), SHA-256 taken
+  on the phone and compared here; it stays off the repository at
+  `../captures/joyeuse-partitions-2026-12-26/` (`SHA256SUMS.tsv`).
 - Which panel (NT36672C or FT8756) is fitted: read the panel ID at bring-up.
 - The phone is not on stock MIUI: returning to stock needs a matching Xiaomi
   factory image (anti-rollback: never flash an older one).
@@ -167,17 +172,50 @@ No mainline driver for this FTS controller is in our kernel yet.
   DPU scans the bootloader buffer at 0x9c000000 through the SMMU and faults.
 - The first commit after boot still times out (`dpu vblank timeout: 80020840`)
   and stops the pipeline; one blank/unblank cycle re-prepares the panel and
-  starts vsync. `tools/joyeuse/patch-init.py` does that once after modules load.
+  starts vsync. `tools/joyeuse/patch-init.py` retries that kick (up to 8 times)
+  until the encoder vsync counter moves.
 - Touch: `focaltech,ft8756-spi` on `spi11.0` loads `focaltech_ts_fw_huaxing.bin`
   and reports one `crc error` line and one `Failed to read data status: 0xC3`
   at probe; ABS_MT events are delivered on `/dev/input/event3`.
-- Still RAM-only (`fastboot boot`, `dtbo` erased); no boot/userdata write.
+- RAM-only at that point (`fastboot boot`, `dtbo` erased); the flashes came
+  after, see "Writes to the phone".
 
-### Kernel flashed to boot
+### Writes to the phone
 
-- `fastboot flash boot out/joyeuse/boot.img` (sha256 321daa69...) with dtbo still
-  erased; the phone boots omamobile on its own and the display comes up without
-  a host: the initramfs init now retries the blank/unblank kick until the
-  encoder vsync counter moves.
-- `fastboot flash dtbo ../captures/joyeuse-stock/dtbo-stock.img` plus the stock
-  boot image returns the phone to LineageOS.
+Every write made for this bring-up, 2026-12-25 to 2026-12-26 (WIB). There was
+no read-only backup of the phone's partitions when the first write was made —
+only `boot-stock.img` and `dtbo-stock.img` (dumped over adb at stage 0), and
+nothing of the calibration partitions (`modemst1`, `modemst2`, `fsg`, `persist`,
+`devinfo`, `modem`); the full read-only copy came only on 2026-12-26, after the
+restore below.
+
+What was there before the first write: `boot` sha256 `4df069a1…` (LineageOS),
+`dtbo` sha256 `6c7c691f…`, `userdata` = LineageOS 21 data (never backed up,
+overwritten from 2026-12-25 14:15).
+
+- `dtbo`: `fastboot erase dtbo` on 2026-12-25 at 02:13, 02:29, 02:53, 04:03,
+  12:11 and 12:31, before each mainline `fastboot boot`; restored with
+  `fastboot flash dtbo dtbo-stock.img` (`6c7c691f…`) at 02:22, 02:35, 02:55,
+  03:02 and 12:10. After the 12:31 erase it stayed erased until 2026-12-26.
+- `boot`, `fastboot flash boot` (each replaced what the previous one had put
+  there): 2026-12-25 12:53 `boot.img` (`321daa69…`, as noted when flashed;
+  rebuilt in place since) and 13:17 `boot.img` again; 14:41 `boot-stay.img`
+  (`10ad0016…`); 15:17 `boot-serif.img` (`9c3ac15e…`); 15:25 and 22:43
+  `boot-serif2.img` (`f4be2d6f…`); 22:57 `boot-arch.img` (`d3ee0e14…`); 23:12
+  `boot-nodisp.img` (`ad080361…`); 23:26 `boot-nodisp-fast.img` (`ad5f678d…`);
+  23:36 `boot-nodisp-WD120.img` (`0d1eb725…`); 23:46–2026-12-26 00:23
+  `boot-quiet.img` (`397bd623…`); 2026-12-26 00:40 and 00:51 `boot-serif3.img`
+  (`0d1eb725…`); 01:36 `boot-noser.img` (`ad5f678d…`). With `boot.img` flashed
+  the phone boots omamobile on its own and the display comes up without a host.
+- `userdata`, `fastboot flash userdata`: 2026-12-25 14:15 `archfs.simg`
+  (`98a14f63…`); 23:46–2026-12-26 00:23 `archfs-fix.simg` (`4dc9e3ca…`);
+  2026-12-26 00:47 `archfs-fix2.simg` (`9520fcf1…`); 01:08 `archfs-fix3.simg`
+  (`2290e367…`); 01:36 `archfs-fix4.simg` (`8229c895…`); 03:09–03:28
+  `rootfs-joyeuse.simg` (`ce42f57b…`).
+- Restore, 2026-12-26 03:52: `fastboot flash boot ../captures/joyeuse-stock/boot-stock.img`
+  and `fastboot flash dtbo ../captures/joyeuse-stock/dtbo-stock.img`; read back
+  over adb, `boot` is `4df069a1…` and `dtbo` `6c7c691f…` again (both match the
+  stage-0 dumps). What the phone boots now: stock `boot` and `dtbo`, but
+  `userdata` holds the last flashed image, so LineageOS does not start and the
+  phone falls into recovery; `userdata` was not restored (no backup of its
+  LineageOS contents existed).
