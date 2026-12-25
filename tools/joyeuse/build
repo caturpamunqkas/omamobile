@@ -45,7 +45,7 @@ mods=$OUT/modules
 rm -rf "$mods"; mkdir -p "$mods"
 for m in "${modules[@]}"; do
   ko=$(find "$KERNEL_OUT" -path "$KERNEL_OUT/modules-staging" -prune -o -name "*.ko" -print |
-       awk -v m="$m" -F/ '{n=$NF; sub(/\.ko$/, "", n); gsub(/-/, "_", n); if (n==m) print; }' | head -1)
+       awk -v m="$m" -F/ '{n=$NF; sub(/\.ko$/, "", n); gsub(/-/, "_", n); if (n==m) print; }' | sed -n 1p)
   [[ -n $ko ]] || die "no module $m.ko in $KERNEL_OUT"
   cp "$ko" "$mods/$m.ko"
 done
