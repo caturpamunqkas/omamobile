@@ -22,8 +22,15 @@ if [ -n "$usb_addr" ]; then
 fi
 """, "dropbear anchor"),
     ("no USB host, crashing in 20 s so ABL falls back to slot A",
-     "no USB host; RAM-only probe will reboot in 20 s",
+     "no USB host; powering off in 20 s",
      "no-USB recovery message"),
+    ("  # reboot-to bootloader is unreliable; a panic (panic=10) reboots, and once\n"
+     "  # slot B is out of retries ABL boots stock Android, which adb can reach\n"
+     "  echo c > /proc/sysrq-trigger\n",
+     "  # joyeuse has one slot: a panic (panic=10) would boot the same image\n"
+     "  # again and again. Power off instead, message still on screen.\n"
+     "  echo o > /proc/sysrq-trigger\n",
+     "no-USB ending"),
     ('say "first light on $(cat /proc/sys/kernel/osrelease)"\n',
      '''say "first light on $(cat /proc/sys/kernel/osrelease)"
 # shortcut: the first commit after boot often times out and stops the pipeline,
