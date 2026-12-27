@@ -76,12 +76,14 @@ mkbootimg=${MKBOOTIMG:-$HOME/.cache/omamobile/toolchain/mkbootimg/mkbootimg.py}
 [[ -r $mkbootimg ]] || mkbootimg=$repo/../../android/omamobile/system/tools/mkbootimg/mkbootimg.py
 [[ -r $mkbootimg ]] || die "no mkbootimg.py (set MKBOOTIMG)"
 rm -f "$OUT/boot.img"
+# Keep ttyGS0 off /proc/cmdline: u_serial gs_close() blocks PID 1 for
+# GS_CLOSE_TIMEOUT (15s) per console close when no host opens /dev/ttyACM0.
 python3 "$mkbootimg" \
   --header_version 2 --pagesize 4096 --base 0 \
   --kernel_offset 0x00008000 --ramdisk_offset 0x01000000 \
   --tags_offset 0x00000100 --dtb_offset 0x01f00000 \
   --kernel "$image" --ramdisk "$OUT/initramfs.cpio.gz" --dtb "$dtb" \
-  --cmdline "console=tty0 earlycon=msm_geni_serial,0xa88000 rdinit=/init panic=10 printk.devkmsg=on" \
+  --cmdline "console=tty0 earlycon=msm_geni_serial,0xa88000 rdinit=/init panic=10 printk.devkmsg=on cpuidle.off=1 udev.children_max=4 module_blacklist=rmtfs_mem" \
   -o "$OUT/boot.img"
 
 ( cd "$OUT" && sha256sum boot.img initramfs.cpio.gz > SHA256SUMS )

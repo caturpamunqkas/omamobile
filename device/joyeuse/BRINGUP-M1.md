@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 # joyeuse (Redmi Note 9 Pro): RAM-only first light
 
-**Status (2026-12-26):** RAM-only (`fastboot boot`) first light passed on
+**Status (2026-12-28):** RAM-only (`fastboot boot`) first light passed on
 7.3.0-rc6-omamobile-push1 with the mainline `sm7125-xiaomi-joyeuse.dtb` and the
 Alpine initramfs: framebuffer console, USB NCM + ACM, SSH, fed `qcom_wdt`, all
 85 UFS partitions `ro=1`; display and touch also pass (panel huaxing ft8756,
@@ -9,7 +9,11 @@ touch focaltech ft8756). Between 2026-12-25 12:53 and 2026-12-26 03:52 the
 phone was written to (`boot` and `userdata` flashed, `dtbo` erased) during a
 desktop attempt: stock `boot` and `dtbo` were put back on 2026-12-26 03:52,
 `userdata` still holds the last flashed image, and every write's date and
-checksum is in [NOTES.md](NOTES.md), "Writes to the phone".
+checksum is in [NOTES.md](NOTES.md), "Writes to the phone". On 2026-12-27/28
+the owner ran further single-slot experiments on `boot` (`dtbo` erased,
+`userdata` holding the Arch root) and reached Omamobile Desktop with Adreno
+618 acceleration; see [NOTES.md](NOTES.md) for the exact writes, checksums
+and kernel fixes.
 
 joyeuse has one OS `boot` partition and the bootloader reports `slot-count:0`.
 The descriptor is `BOOT_METHOD=ram-only`; the builder makes one `fastboot boot`
@@ -24,6 +28,10 @@ to the DTB we send; its fragments target stock-DTB symbols (`&mdss_mdp`,
 screen, then the charger animation). Save the partition first and restore it
 before booting Android again:
 
+**Do not run `fastboot erase dtbo` yet:** the erase is a write to the phone,
+so it waits like any other for a CONTRIBUTING §3.1 entry; #1599 (boot the
+bootloader's device tree first, then ours with kexec) may avoid it here too.
+
 ```sh
 adb shell 'su -c "dd if=/dev/block/by-name/dtbo"' > dtbo-stock.img   # read-only
 sha256sum dtbo-stock.img
@@ -35,10 +43,6 @@ fastboot boot out/joyeuse/boot.img
 fastboot flash dtbo dtbo-stock.img   # restore
 fastboot reboot
 ```
-
-The erase is a write to the phone, so it waits like any other for a CONTRIBUTING
-§3.1 entry; #1599 (boot the bootloader's device tree first, then ours with
-kexec) may avoid it here too.
 
 ## Build and probe
 

@@ -55,6 +55,9 @@ fi
 ) &
 ''',
      "display kick anchor"),
+    ("( while true; do setsid getty -n -l /bin/sh 115200 ttyGS0 vt100; sleep 1; done ) &\n",
+     "( while [ ! -e /etc/omamobile-no-serial-getty ]; do setsid getty -n -l /bin/sh 115200 ttyGS0 vt100; sleep 1; done ) &\n",
+     "ttyGS0 getty anchor"),
 )
 for old, new, name in patches:
     assert s.count(old) == 1, f"shared init changed: {name}"
