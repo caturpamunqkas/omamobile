@@ -9,6 +9,33 @@ root and `fastboot getvar all`, newest first. Bring-up also wrote to the phone:
 IMEI, MAC); this file quotes only the facts needed for review. Dates are WIB
 (UTC+7).
 
+## 2026-12-28 — Local radio and battery tests on one phone
+
+The owner continued single-slot experiments after the desktop run, using
+local changes on top of `7.3.0-rc6-omamobile-push1`. The RAM-only builder
+in this PR does not include the radio services, firmware or battery driver.
+The single-slot write policy in CONTRIBUTING §3.1 remains open.
+
+- **Wi-Fi:** MPSS started with `rmtfs -r` using a RAM shadow. The
+  `ath10k_snoc` driver exposed `wlan0`. An active scan after reboot found
+  nine BSS entries. Association and data transfer still need testing.
+  Starting MPSS does not establish cellular service.
+- **Bluetooth:** the UART controller exposed `hci0` and discovery returned
+  13 events on a boot with the radio enabled. On the latest boot, the
+  startup helper verified the configured address and respected the saved
+  software block. Pairing and audio remain untested.
+- **Battery:** the first PM6150 driver kept reporting 18% while charging.
+  Without a valid sleep sample it kept looking up the same power-on
+  voltage. The revised driver uses an initial open-circuit voltage estimate,
+  then integrates signed current samples every five seconds against a
+  nominal 5,020 mAh capacity. It skips gaps over 15 seconds and reports
+  live ADC5 voltage and thermistor temperature. It reads charger status
+  without changing charger settings.
+- **After the last reboot:** the kernel and UPower both went from 54% to
+  55% over 45 seconds while charging. Temperature rose from 36.0 to 36.4 °C.
+  This tests updates only. Initial accuracy under load, discharge and
+  suspend still need checking. UPower still showed 0 Wh and 0 W.
+
 ## 2026-12-27/28 — Omamobile Desktop on Adreno 618 freedreno (single-slot local runs)
 
 After the 2026-12-26 full read-only partition backup (`83/83` SHA-256 verified),
@@ -67,11 +94,11 @@ first-boot units ok (0 failed), USB gadget ok (`a600000.usb`), display ok
 FT8756 Touchscreen`), buttons ok (`gpio-keys`), thermal ok (hottest 39 °C).
 Non-blocking remaining errors: `ft8756` probe `0xC3` / crc lines, `qcom-venus`
 `-22` (no Xiaomi-signed venus firmware), `speed-bin: 159` warning (capped at
-650 MHz), `qcom_wled` IRQ unbalanced warning. Still untested (port stays
-incomplete/draft): cold boot without a cable on `6090c3c8…`, 750 MHz OPP,
-Wi-Fi, Bluetooth, battery, charging, haptics, torch, GNSS, speakers/mics,
-sensors, modem, NFC, cameras, suspend and fingerprint (AoC does not apply to
-SM7125).
+650 MHz), `qcom_wled` IRQ unbalanced warning. The later radio and battery
+tests are recorded above. Remaining gaps include a cable-free cold boot on
+`6090c3c8…`, the 750 MHz OPP, haptics, torch, GNSS, speakers/mics, sensors,
+cellular service, NFC, cameras, suspend and fingerprint. AoC does not apply
+to SM7125.
 
 ## 2026-12-25 — bisect: OSM L3 interconnect alone is fine; the hang is elsewhere
 
@@ -323,3 +350,23 @@ every calibration/modem partition stayed untouched:
   `reserved-memory` regions, 650 MHz GPU OPP cap, `graphical.target`, `msm`
   enabled); readback matched, `dtbo` still all zeros. Boots directly into
   Omamobile Desktop (6.4 s).
+
+### Writes to the phone (2026-12-28, local radio and battery runs)
+
+The owner authorized three more writes to the single `boot` partition.
+Each image was tested in RAM first. The SHA-256 of the image-length
+readback matched in each case.
+
+| Local build | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Wi-Fi and Bluetooth | 21209088 | `a7a8b38463de1403e4fbceaa5356f500c0d084eb8645a2b501b44162ebc81886` |
+| PM6150 battery and voltage-based capacity | 21479424 | `079109da1b49166740c2e5294a715beca7f6541d1639545c93df431d82264b2b` |
+| Battery with current integration | 21483520 | `0518c924de4923f5a4964ba82dbdf0a232fc6ad53a68c588be6559995736676e` |
+
+The owner also changed the running root filesystem on `userdata` (radio
+packages, firmware, startup configuration and the local package keyring).
+There was no new `userdata` flash or `dtbo` erase in these runs. On the last
+boot, `dtbo` still matched 25,165,824 zero bytes. The kernel reported
+`persist`, `modem`, `modemst1`, `modemst2`, `fsg`, `super`, `devinfo` and
+`vbmeta` read-only. The local radio helper checked the read-only flags on
+both modem state partitions and `fsg` before starting the shadow service.
